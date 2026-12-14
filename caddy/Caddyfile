@@ -1,0 +1,37 @@
+# Borda da VPS: HTTPS de todos os domínios e repasse para o Caddy de cada sistema.
+#
+# HTTPS automático (Let's Encrypt; ZeroSSL de reserva) e redirecionamento permanente de HTTP para HTTPS são
+# OBRIGATÓRIOS aqui (era a regra do Caddy do idart, §10.1 do CONTEXTO_HOSPEDAGEM de lá): não use `auto_https off`
+# nem `disable_redirects`. Os cabeçalhos de segurança (CSP, HSTS…) e as rotas ficam no Caddy de cada sistema;
+# a borda não serve arquivos nem conhece rotas: só domínio → sistema. Domínio novo = um bloco novo, por PR.
+#
+# O reverse_proxy repassa o Host original e acrescenta X-Forwarded-For/Proto/Host; o Caddy de cada sistema
+# confia neles só vindo da sub-rede da borda (trusted_proxies).
+
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Só TCP (HTTP/1.1 e HTTP/2): o firewall libera apenas 80/TCP e 443/TCP, sem UDP para HTTP/3.
+		protocols h1 h2
+	}
+}
+
+(repasse) {
+	header -Server
+	log {
+		output stdout
+		format json
+	}
+}
+
+# ERP IDART
+{$DOMINIO_IDART} {
+	import repasse
+	reverse_proxy idart-web:80
+}
+
+# Casa · Finanças
+{$DOMINIO_CASA} {
+	import repasse
+	reverse_proxy casa-web:80
+}

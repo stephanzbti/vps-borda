@@ -1,0 +1,44 @@
+# Borda da VPS (Scaleway AMS1, 51.15.44.60): o ÚNICO dono das portas 80/443.
+# Termina o HTTPS de cada domínio e repassa para o Caddy do sistema dele, cada um numa rede própria:
+#   borda-idart (172.29.10.0/24) → idart-web:80   (Caddy do ERP IDART, projeto Compose "idart")
+#   borda-casa  (172.29.20.0/24) → casa-web:80    (Caddy do Casa · Finanças, projeto Compose "casa")
+# Os dois sistemas não compartilham rede entre si: só a borda está nas duas.
+# As redes são externas (criadas por scripts/preparar-borda.sh e, a da casa, também pelo preparar-casa.sh dela),
+# para que nenhum dos três projetos Compose apague a rede dos outros num "down".
+# Desenho: stephan-financas-backend/docs/contexto/CONTEXTO_HOSPEDAGEM.md (H2).
+
+name: borda
+
+networks:
+  borda-idart:
+    external: true
+  borda-casa:
+    external: true
+
+services:
+  caddy:
+    image: ${CADDY_IMAGEM:?defina CADDY_IMAGEM}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO_IDART: ${DOMINIO_IDART:?defina DOMINIO_IDART}
+      DOMINIO_CASA: ${DOMINIO_CASA:?defina DOMINIO_CASA}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL}
+    volumes:
+      # A pasta, não o arquivo: o checkout troca o Caddyfile (novo inode); scripts/borda.sh recarrega.
+      - ./caddy:/etc/caddy:ro
+      - ${DADOS_DIR:-/srv/borda}/caddy/data:/data
+      - ${DADOS_DIR:-/srv/borda}/caddy/config:/config
+    networks: [borda-idart, borda-casa]
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
