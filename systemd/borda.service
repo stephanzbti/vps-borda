@@ -1,0 +1,16 @@
+[Unit]
+Description=Borda da VPS: Caddy nas portas 80/443 para o idart e o Casa · Finanças (/opt/borda)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/borda
+ExecStart=/usr/bin/docker compose -f docker-compose.yml --env-file .env up -d caddy
+ExecStop=/usr/bin/docker compose -f docker-compose.yml --env-file .env stop caddy
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target
