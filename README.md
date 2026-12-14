@@ -42,13 +42,13 @@ Cadastre a chave pública mostrada no fim em **vps-borda › Settings › Deploy
 
 ```bash
 git clone git@github-borda:stephanzbti/vps-borda.git /opt/borda
-cd /opt/borda && git checkout v1.0.0
+cd /opt/borda && git checkout --detach v1.0.0
 cp .env.example .env && nano .env      # ACME_EMAIL = o do /opt/idart/deploy/.env
 sudo scripts/borda.sh validar
-sudo install -m 644 systemd/borda.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable borda.service
+sudo install -m 644 systemd/borda.service /etc/systemd/system/ && sudo systemctl daemon-reload
 ```
 
-(O `enable` sem `--now`: a borda só sobe na troca.)
+**Não habilite o `borda.service` antes da troca.** Habilitado, num reinício da VPS a borda e o Caddy do idart disputariam as portas 80/443 no boot; se a borda ganhar, o idart fica fora do ar. Ele só é habilitado na seção 3, depois que o Caddy do idart deixou as portas.
 
 ## 2. Pré-requisitos da troca
 
@@ -68,6 +68,7 @@ powershell -ExecutionPolicy Bypass -File deploy/scripts/deploy-vps.ps1 -Tag <tag
 ```bash
 # 2. Logo em seguida, na VPS:
 cd /opt/borda && sudo scripts/borda.sh subir
+sudo systemctl enable borda.service     # só agora: sobe a borda no boot
 ```
 
 Conferir:
@@ -81,7 +82,7 @@ Conferir:
 ### Voltar (se algo der errado)
 
 ```bash
-cd /opt/borda && sudo scripts/borda.sh parar
+cd /opt/borda && sudo scripts/borda.sh parar && sudo systemctl disable borda.service
 cd /opt/idart && sudo deploy/scripts/rollback.sh
 sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d caddy   # recria o Caddy do idart COM as portas
 ```
